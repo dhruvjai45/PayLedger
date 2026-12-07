@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: PayLedger Sandbox API
+  version: 1.0.0
+  description: Simulated payments only; no real funds or card data.
+servers:
+  - url: http://localhost:8080
+security:
+  - merchantToken: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Database readiness
+      responses:
+        '200': {description: Ready}
+        '503': {description: Database unavailable}
+  /metrics:
+    get:
+      security: []
+      summary: Prometheus-format process counters
+      responses:
+        '200': {description: Plain text metrics}
+  /v1/payments:
+    get:
+      summary: List latest 100 payments
+      responses:
+        '200':
+          description: Payment list
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Payment'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: Create or replay a simulated payment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount, currency]
+              properties:
+                amount: {$ref: '#/components/schemas/Amount'}
+                currency: {type: string, enum: [INR, USD, EUR]}
+                outcome: {type: string, enum: [succeed, fail], default: succeed}
+      responses:
+        '201':
+          description: Created or replayed payment; simulated failure is a recorded state
+          headers:
+            Idempotency-Replayed: {schema: {type: boolean}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/payments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    get:
+      summary: Retrieve merchant payment
+      responses:
+        '200':
+          description: Payment
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/payments/{id}/refunds:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      summary: Issue a partial or full refund, or replay an earlier refund
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount]
+              properties:
+                amount: {$ref: '#/components/schemas/Amount'}
+      responses:
+        '201':
+          description: Created or replayed refund
+          headers:
+            Idempotency-Replayed: {schema: {type: boolean}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Refund'}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/balances:
+    get:
+      summary: Currency-separated ledger balances
+      responses:
+        '200':
+          description: Balances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    currency: {type: string}
+                    debits: {type: integer, format: int64}
+                    credits: {type: integer, format: int64}
+                    merchant_payable: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/reconciliation:
+    get:
+      summary: Internal consistency checks
+      responses:
+        '200':
+          description: Reconciliation report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balanced: {type: boolean}
+                  unbalanced_journals: {type: integer}
+                  refund_mismatches: {type: integer}
+                  journal_mismatches: {type: integer}
+                  missing_events: {type: integer, description: Aggregate event-count mismatch indicator}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/events:
+    get:
+      summary: Latest 100 delivery records
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    kind: {type: string}
+                    status: {type: string, enum: [pending, processing, delivered, dead]}
+                    attempts: {type: integer}
+                    available: {type: integer, format: int64}
+                    last_error: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+  /v1/events/{id}/replay:
+    parameters:
+      - $ref: '#/components/parameters/ID'
+    post:
+      summary: Requeue a dead event, preserving its event ID
+      responses:
+        '200': {description: Pending}
+        default: {$ref: '#/components/responses/Error'}
+  /demo/webhook:
+    post:
+      security: []
+      summary: Demo receiver; validates timestamp and HMAC signature
+      parameters:
+        - {in: header, name: X-PayLedger-Event, required: true, schema: {type: string}}
+        - {in: header, name: X-PayLedger-Timestamp, required: true, schema: {type: string}}
+        - {in: header, name: X-PayLedger-Signature, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '204': {description: Accepted}
+        '400': {description: Invalid event}
+        '401': {description: Invalid or stale signature}
+        '503': {description: Simulated outage}
+components:
+  securitySchemes:
+    merchantToken: {type: http, scheme: bearer}
+  parameters:
+    ID: {in: path, name: id, required: true, schema: {type: string}}
+    IdempotencyKey: {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+  schemas:
+    Amount: {type: integer, format: int64, minimum: 1, maximum: 1000000000, description: Minor currency units}
+    Payment:
+      type: object
+      properties:
+        id: {type: string}
+        amount: {$ref: '#/components/schemas/Amount'}
+        currency: {type: string}
+        status: {type: string, enum: [succeeded, failed, partially_refunded, refunded]}
+        refunded: {type: integer, format: int64}
+        created: {type: integer, format: int64, description: Unix milliseconds}
+    Refund:
+      type: object
+      properties:
+        id: {type: string}
+        payment_id: {type: string}
+        amount: {$ref: '#/components/schemas/Amount'}
+        created: {type: integer, format: int64}
+  responses:
+    Error:
+      description: Invalid input (400), authentication (401), missing resource (404), conflict (409), rate limit (429), or internal error (500)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: {type: string}
+                  message: {type: string}

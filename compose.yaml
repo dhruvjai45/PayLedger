@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payledger
+      POSTGRES_USER: payledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-payledger_local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payledger -d payledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: postgres://payledger:${POSTGRES_PASSWORD:-payledger_local}@postgres:5432/payledger?sslmode=disable&connect_timeout=5
+      DEMO_TOKEN: ${DEMO_TOKEN:-pl_demo_local_only_2027}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-local_demo_webhook_secret}
+      WEBHOOK_URL: http://127.0.0.1:8080/demo/webhook
+      DEMO_WEBHOOK_FAIL: ${DEMO_WEBHOOK_FAIL:-false}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  pgdata:

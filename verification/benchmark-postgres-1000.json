@@ -1,0 +1,11 @@
+{
+  "requests": 1000,
+  "workers": 16,
+  "successful": 1000,
+  "failed": 0,
+  "elapsed_seconds": 7.6,
+  "successful_requests_per_second": 131.58,
+  "p50_ms": 121.898,
+  "p95_ms": 148.536,
+  "first_error": null
+}

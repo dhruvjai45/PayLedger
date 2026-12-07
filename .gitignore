@@ -1,0 +1,8 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+/bin/
+coverage.out
+benchmark.json
+__pycache__/

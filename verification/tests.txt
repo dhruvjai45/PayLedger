@@ -1,0 +1,32 @@
+?   	payledger/cmd/payledger	[no test files]
+?   	payledger/internal/db	[no test files]
+=== RUN   TestAPI
+--- PASS: TestAPI (0.02s)
+PASS
+ok  	payledger/internal/httpapi	1.038s
+=== RUN   TestPaymentAndRefund
+--- PASS: TestPaymentAndRefund (0.02s)
+=== RUN   TestConcurrentIdempotency
+--- PASS: TestConcurrentIdempotency (0.02s)
+=== RUN   TestConcurrentRefunds
+--- PASS: TestConcurrentRefunds (0.02s)
+=== RUN   TestTenantIsolation
+--- PASS: TestTenantIsolation (0.02s)
+=== RUN   TestFailedPayment
+--- PASS: TestFailedPayment (0.01s)
+=== RUN   TestValidation
+--- PASS: TestValidation (0.01s)
+=== RUN   TestWebhookRetryAndSignature
+--- PASS: TestWebhookRetryAndSignature (0.01s)
+=== RUN   TestDeadLetterReplayAndLeaseRecovery
+--- PASS: TestDeadLetterReplayAndLeaseRecovery (0.01s)
+=== RUN   TestRollbackWhenOutboxFails
+--- PASS: TestRollbackWhenOutboxFails (0.01s)
+=== RUN   TestPersistenceAcrossConnections
+--- PASS: TestPersistenceAcrossConnections (0.01s)
+=== RUN   TestReconcileDetectsCorruption
+--- PASS: TestReconcileDetectsCorruption (0.01s)
+=== RUN   TestConcurrentAcrossConnections
+--- PASS: TestConcurrentAcrossConnections (0.01s)
+PASS
+ok  	payledger/internal/ledger	1.165s

@@ -1,0 +1,4 @@
+go version go1.23.2 linux/amd64
+3.46.1
+17.11
+Linux x86_64
